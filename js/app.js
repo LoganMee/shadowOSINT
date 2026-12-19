@@ -362,8 +362,7 @@
     for (const mk of r.markers) {
       const tip = `${esc(mk.label)}<br><code>${mk.lat.toFixed(5)}, ${mk.lon.toFixed(5)}</code>`;
       if (mk.kind === 'sun') {
-        map.marker(mk.lat, mk.lon, { text: '☀', radius: 11, tip });
-        legend.push('☀ Subsolar point (sun overhead)');
+        continue;
       } else if (mk.kind === 'hour') {
         map.marker(mk.lat, mk.lon, { radius: 4, weight: 1, stroke: '#111', fill: '#facc15', label: mk.label.split(' ')[0], permanent: true, tip });
       } else if (mk.kind === 'fix') {
@@ -678,16 +677,18 @@
 
   // ------------------------------------------------------------------ demo
   $('demoBtn').onclick = () => {
-    const { dataUrl, config } = Demo.makeDemo();
+    // test photo: black bollard in the centre of the forecourt, shadow falling to the left
+    const base = { x: 681, y: 1465 }, top = { x: 681, y: 1155 }; // shadow-side edge of the bollard: the auto tip sits one radius past the centre-line tip
     state.exif = null; $('exifBox').hidden = false;
-    $('exifBox').innerHTML = `<b>Demo scene</b><div class="muted">Synthetic side-on photo of a 3 m post. Its shadow was rendered for a real city at ${config.date} ${config.time} (UTC+${config.tz}), with the shadow bearing as if read from a compass. Date and time are filled in — see if the tool can find where.</div>`;
-    loadImageUrl(dataUrl, () => {
+    $('exifBox').innerHTML = '<b>Demo photo</b><div class="muted">Hotel forecourt with a black bollard and its shadow. Base and top are placed on the bollard and the shadow tip is auto-detected. Taken in Carcassonne, France on Thu 28 Jul 2022 at 13:34 (UTC+2). Date and time are filled in; tick Known location to verify instead of estimate.</div>';
+    loadImageUrl('assets/demo.jpg', () => {
       $('realH').value = ''; $('realL').value = ''; $('elevOverride').value = '';
-      $('azSource').value = 'manual'; $('shadowBearing').value = config.shadowBearing.toFixed(0); syncAz();
-      $('date').value = config.date; $('time').value = config.time; $('tz').value = config.tz; $('timeErr').value = 5;
-      $('kDate').checked = $('kTime').checked = true; $('kLoc').checked = false; $('lat').value = ''; $('lon').value = '';
+      // Thu 28 Jul 2022, 13:34 local (CEST, UTC+2), Carcassonne. Location is filled but left unchecked so the solver estimates it.
+      $('date').value = '2022-07-28'; $('time').value = '13:34'; $('tz').value = 2; $('timeErr').value = 5;
+      $('kDate').checked = $('kTime').checked = true; $('kLoc').checked = false;
+      $('lat').value = '43.2130'; $('lon').value = '2.3491';
       syncKnown();
-      state.pts.base = { ...config.base }; state.pts.top = { ...config.top };
+      state.pts.base = base; state.pts.top = top;
       setTool(null);
       runDetect();
     });
