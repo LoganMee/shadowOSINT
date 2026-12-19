@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShadowOSINT</title>
+  <link rel="icon" href="assets/icon.svg">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="assets/icon.svg" alt=""><span>ShadowOSINT</span></div>
+  <nav class="menu">
+    <label class="mbtn">Open image…<input type="file" id="fileInput" accept="image/*" hidden></label>
+    <button class="mbtn" id="demoBtn" title="Load a synthetic photo with a known answer">Demo</button>
+    <span class="sep"></span>
+    <button class="mbtn" id="exportBtn" disabled>Export PNG</button>
+    <button class="mbtn" id="reportBtn">Copy report</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <section class="stage" id="stage">
+    <div class="viewer" id="viewer">
+      <canvas id="imgCanvas"></canvas>
+      <div class="drop-hint" id="dropHint">
+        <p><b>Open, drop or paste a photo</b><br>with an upright object and its shadow on level ground.</p>
+      </div>
+      <div class="viewer-hud" id="hud"></div>
+      <div class="viewer-tools">
+        <button class="ibtn" id="zoomFit" title="Fit image">Fit</button>
+        <button class="ibtn" id="zoomIn" title="Zoom in">+</button>
+        <button class="ibtn" id="zoomOut" title="Zoom out">−</button>
+      </div>
+    </div>
+    <div class="splitter" id="splitter" title="Drag to resize"></div>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div class="map-legend" id="mapLegend"></div>
+      <div class="place-card" id="placeCard" hidden></div>
+    </div>
+  </section>
+
+  <aside class="sidebar">
+    <section class="sec">
+      <h2>Measure</h2>
+      <div class="pts">
+        <button class="btn" id="startBtn">Place points</button>
+        <div class="seg" id="toolRow">
+          <button class="tool" data-tool="base"><i class="dot base"></i>Base</button>
+          <button class="tool" data-tool="top"><i class="dot top"></i>Top</button>
+          <button class="tool" data-tool="tip"><i class="dot tip"></i>Tip</button>
+        </div>
+      </div>
+      <p class="hint" id="toolHint">Click “Place points”, then click the object’s base, then its top.</p>
+      <dl class="readout" id="readout"></dl>
+
+      <div class="row">
+        <button class="btn" id="autoBtn" disabled>Detect tip</button>
+        <label class="check"><input type="checkbox" id="showMask"> Show mask</label>
+      </div>
+      <div class="row">
+        <span class="lbl">Sensitivity</span>
+        <input type="range" id="sens" min="-60" max="60" value="0">
+        <output id="sensOut" class="num">0</output>
+      </div>
+      <p class="hint" id="detectInfo"></p>
+
+      <div class="row">
+        <span class="lbl">Shadow direction</span>
+        <select id="azSource">
+          <option value="none">Unknown</option>
+          <option value="manual">Compass bearing</option>
+        </select>
+      </div>
+      <div id="azManualFields" hidden>
+        <div class="row">
+          <span class="lbl">Shadow points to</span>
+          <input type="number" id="shadowBearing" step="any" placeholder="0 = N, 90 = E"><span class="unit">°</span>
+        </div>
+        <p class="hint">From a map of the scene (e.g. a street of known direction) or a compass.</p>
+      </div>
+
+      <details class="more">
+        <summary>More</summary>
+        <div class="row"><span class="lbl">Object height</span><input type="number" id="realH" step="any" placeholder="—"><span class="unit">m</span></div>
+        <div class="row"><span class="lbl">Shadow length</span><input type="number" id="realL" step="any" placeholder="—"><span class="unit">m</span></div>
+        <div class="row"><span class="lbl">Elevation override</span><input type="number" id="elevOverride" step="any" placeholder="—"><span class="unit">°</span></div>
+        <div class="row"><span class="lbl">Elevation ±</span><input type="number" id="elevErr" value="1.5" step="0.1" min="0.1"><span class="unit">°</span></div>
+        <div class="row"><span class="lbl">Azimuth ±</span><input type="number" id="azErr" value="5" step="0.5" min="0.5"><span class="unit">°</span></div>
+        <p class="hint">Real lengths, if both are given, replace the image measurement.</p>
+      </details>
+    </section>
+
+    <section class="sec">
+      <h2>Known</h2>
+      <div class="exif" id="exifBox" hidden></div>
+      <div class="row">
+        <label class="check lbl"><input type="checkbox" id="kDate"> Date</label>
+        <input type="date" id="date">
+      </div>
+      <div class="row">
+        <label class="check lbl"><input type="checkbox" id="kTime"> Time</label>
+        <input type="time" id="time" step="60">
+        <span class="unit">±</span><input type="number" id="timeErr" value="0" min="0" step="1" class="w-s" title="uncertainty, minutes"><span class="unit">min</span>
+      </div>
+      <div class="row">
+        <span class="lbl">UTC offset</span>
+        <input type="number" id="tz" step="0.25" value="0" class="w-s"><span class="unit">h</span>
+        <span class="links"><button class="link" id="tzUtc">UTC</button><button class="link" id="tzLocal">browser</button><button class="link" id="tzLon" title="Estimate from known longitude (solar zone, not legal time)">lon</button></span>
+      </div>
+      <div class="row">
+        <label class="check lbl"><input type="checkbox" id="kLoc"> Location</label>
+        <input type="number" id="lat" step="any" placeholder="lat">
+        <input type="number" id="lon" step="any" placeholder="lon">
+        <button class="link" id="pickBtn">pick</button>
+      </div>
+      <div class="row" id="yearRow">
+        <span class="lbl">Year</span>
+        <input type="number" id="year" class="w-m" step="1">
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>Result</h2>
+      <div id="results"><p class="hint">Nothing measured yet.</p></div>
+    </section>
+
+    <details class="sec about">
+      <summary><h2>Method</h2></summary>
+      <p>Sun elevation = atan(height ÷ shadow length). Sun azimuth = shadow bearing + 180°.</p>
+      <p>At any instant the sun is overhead at one point (the subsolar point, ☀ on the map). Everyone seeing the sun at elevation <i>h</i> lies on a circle of radius 90° − <i>h</i> around it; the azimuth picks the point on that circle. Knowing the place instead, the same geometry gives the time of day, or the dates.</p>
+      <p>Assumes an upright object on level ground, seen roughly side-on. Use real lengths when known and widen the tolerances otherwise.</p>
+      <p class="muted">Map: © OpenStreetMap contributors (ODbL) via Protomaps. Places: GeoNames (CC BY 4.0). Everything is read from local files.</p>
+    </details>
+  </aside>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/basemaps.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/exif.js"></script>
+<script src="js/shadow-detect.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/mapview.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
